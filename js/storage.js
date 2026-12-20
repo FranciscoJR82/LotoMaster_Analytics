@@ -7,7 +7,8 @@ const KEYS = {
   DRAWS_PREFIX: 'lotomaster_draws_v1_',
   LAST_DRAW_PREFIX: 'lotomaster_last_draw_v1_',
   SAVED_BATCHES: 'lotomaster_saved_batches_v1',
-  FILTERS_PREFIX: 'lotomaster_filters_v1_'
+  FILTERS_PREFIX: 'lotomaster_filters_v1_',
+  BET_SIZE_PREFIX: 'lotomaster_betsize_v1_'
 };
 
 function safeRead(key, fallback = null) {
@@ -72,6 +73,15 @@ export const Storage = {
 
   saveFilters(gameId, filters) {
     return safeWrite(KEYS.FILTERS_PREFIX + gameId, filters);
+  },
+
+  getBetSize(gameId, fallback) {
+    const val = safeRead(KEYS.BET_SIZE_PREFIX + gameId, null);
+    return Number.isInteger(val) ? val : fallback;
+  },
+
+  saveBetSize(gameId, k) {
+    return safeWrite(KEYS.BET_SIZE_PREFIX + gameId, k);
   },
 
   getSavedBatches() {

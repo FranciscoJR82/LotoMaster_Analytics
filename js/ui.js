@@ -4,7 +4,7 @@
 
 import { GAMES, formatNumber, formatCurrency } from './config.js';
 import { combinationsBigInt, singleTicketCost } from './combinatorics.js';
-import { countActiveFilters } from './filters.js';
+import { countActiveFilters, getScaledHistoricalFilters, getFilterBounds } from './filters.js';
 
 let parityChart = null;
 let sumChart = null;
@@ -480,13 +480,20 @@ export function updateGeneratorCost(state) {
 
   const note = document.getElementById('gen-bet-size-note');
   if (note) {
-    note.classList.toggle('hidden', state.genBetSize === game.drawSize);
+    const isMultiple = state.genBetSize > game.drawSize;
+    note.classList.toggle('hidden', !isMultiple);
+    if (isMultiple) {
+      note.textContent = `Padrões calibrados automaticamente para apostas de ${state.genBetSize} dezenas`;
+    }
   }
 }
 
 export function renderFilterCards(state, onFilterChange) {
   const gameId = state.gameId;
+  const k = state.genBetSize;
   const f = state.filters[gameId];
+  const rec = getScaledHistoricalFilters(gameId, k);
+  const bounds = getFilterBounds(gameId, k);
   const container = document.getElementById('filters-container');
 
   const activeCount = countActiveFilters(f);
@@ -499,80 +506,88 @@ export function renderFilterCards(state, onFilterChange) {
   const cards = [];
 
   if (gameId === 'lotofacil') {
+    const rowColIdealLabel = k >= 17 ? 'Ideal 2–5' : 'Ideal 2–4';
+    const rowColSubtitle =
+      k >= 17
+        ? `Apostas de ${k} dezenas permitem até 5 por eixo`
+        : 'Evitar eixos com 0 ou 5 dezenas (ideal 2 a 4)';
+
     cards.push(
       buildRangeFilterCard({
         key: 'even',
         title: 'Pares e Ímpares',
-        subtitle: 'Quantidade de dezenas pares (foco em 7 ou 8)',
-        badge: 'Padrão: 6 a 9',
+        subtitle: `Quantidade de dezenas pares (${k} dez.)`,
+        badge: `Padrão (${k} dez): ${rec.even.min} a ${rec.even.max}`,
         enabled: f.even.enabled,
         minVal: f.even.min,
         maxVal: f.even.max,
-        absMin: 0,
-        absMax: 12
+        absMin: bounds.evenMin,
+        absMax: bounds.evenMax
       }),
       buildRangeFilterCard({
         key: 'repeats',
         title: 'Repetidas do Anterior',
         subtitle: `Dezenas presentes no último concurso (${lastDrawText})`,
-        badge: 'Padrão: 8 a 10',
+        badge: `Padrão (${k} dez): ${rec.repeats.min} a ${rec.repeats.max}`,
         enabled: f.repeats.enabled,
         minVal: f.repeats.min,
         maxVal: f.repeats.max,
-        absMin: 0,
-        absMax: 15
+        absMin: bounds.repeatsMin,
+        absMax: bounds.repeatsMax
       }),
       buildRangeFilterCard({
         key: 'moldura',
         title: 'Moldura e Centro',
         subtitle: '16 dezenas na moldura (borda 5x5) e 9 no centro',
-        badge: 'Padrão: 9 a 11',
+        badge: `Padrão (${k} dez): ${rec.moldura.min} a ${rec.moldura.max}`,
         enabled: f.moldura.enabled,
         minVal: f.moldura.min,
         maxVal: f.moldura.max,
-        absMin: 0,
-        absMax: 16
+        absMin: bounds.molduraMin,
+        absMax: bounds.molduraMax
       }),
       buildRangeFilterCard({
         key: 'sum',
         title: 'Soma das Dezenas',
-        subtitle: 'Soma aritmética dos números do jogo',
-        badge: 'Padrão: 175 a 215',
+        subtitle: `Média esperada: ${Math.round(k * 13)} (limites ${bounds.sumMin}–${bounds.sumMax})`,
+        badge: `Padrão (${k} dez): ${rec.sum.min} a ${rec.sum.max}`,
         enabled: f.sum.enabled,
         minVal: f.sum.min,
         maxVal: f.sum.max,
-        absMin: 120,
-        absMax: 300
+        absMin: bounds.sumMin,
+        absMax: bounds.sumMax
       }),
       buildRangeFilterCard({
         key: 'primes',
         title: 'Números Primos',
         subtitle: 'Conjunto {02, 03, 05, 07, 11, 13, 17, 19, 23}',
-        badge: 'Padrão: 4 a 6',
+        badge: `Padrão (${k} dez): ${rec.primes.min} a ${rec.primes.max}`,
         enabled: f.primes.enabled,
         minVal: f.primes.min,
         maxVal: f.primes.max,
-        absMin: 0,
-        absMax: 9
+        absMin: bounds.primesMin,
+        absMax: bounds.primesMax
       }),
       buildRangeFilterCard({
         key: 'fibonacci',
         title: 'Sequência de Fibonacci',
         subtitle: 'Conjunto {01, 02, 03, 05, 08, 13, 21}',
-        badge: 'Padrão: 3 a 5',
+        badge: `Padrão (${k} dez): ${rec.fibonacci.min} a ${rec.fibonacci.max}`,
         enabled: f.fibonacci.enabled,
         minVal: f.fibonacci.min,
         maxVal: f.fibonacci.max,
-        absMin: 0,
-        absMax: 7
+        absMin: bounds.fibonacciMin,
+        absMax: bounds.fibonacciMax
       }),
       buildRowColFilterCard({
         title: 'Linhas e Colunas (5x5)',
-        subtitle: 'Evitar eixos com 0 ou 5 dezenas (ideal 2 a 4)',
-        badge: 'Padrão: 1–4 / Ideal 2–4',
+        subtitle: rowColSubtitle,
+        badge: `Padrão (${k} dez): ${rec.rowCol.minRow}–${rec.rowCol.maxRow}`,
         f: f.rowCol,
-        maxAxis: 5,
-        showIdealShortcut: true
+        maxRowAxis: bounds.maxAxis,
+        maxColAxis: bounds.maxAxis,
+        showIdealShortcut: true,
+        idealBtnLabel: `Aplicar ${rowColIdealLabel}`
       })
     );
   } else {
@@ -580,56 +595,57 @@ export function renderFilterCards(state, onFilterChange) {
       buildRangeFilterCard({
         key: 'even',
         title: 'Pares e Ímpares',
-        subtitle: 'Quantidade de dezenas pares (ideal 3x3)',
-        badge: 'Padrão: 2 a 4',
+        subtitle: `Quantidade de dezenas pares (média ${(k / 2).toFixed(1).replace('.0', '')})`,
+        badge: `Padrão (${k} dez): ${rec.even.min} a ${rec.even.max}`,
         enabled: f.even.enabled,
         minVal: f.even.min,
         maxVal: f.even.max,
-        absMin: 0,
-        absMax: 15
+        absMin: bounds.evenMin,
+        absMax: bounds.evenMax
       }),
       buildRangeFilterCard({
         key: 'sum',
         title: 'Soma das Dezenas',
-        subtitle: 'Soma aritmética das dezenas sorteadas',
-        badge: 'Padrão: 144 a 226',
+        subtitle: `Média esperada: ${Math.round(k * 30.5)} (limites ${bounds.sumMin}–${bounds.sumMax})`,
+        badge: `Padrão (${k} dez): ${rec.sum.min} a ${rec.sum.max}`,
         enabled: f.sum.enabled,
         minVal: f.sum.min,
         maxVal: f.sum.max,
-        absMin: 21,
-        absMax: 600
+        absMin: bounds.sumMin,
+        absMax: bounds.sumMax
       }),
-      buildQuadrantsFilterCard(f.quadrants),
+      buildQuadrantsFilterCard(f.quadrants, rec.quadrants, bounds.maxPerQuadrant, k),
       buildRangeFilterCard({
         key: 'repeats',
         title: 'Repetidas do Anterior',
         subtitle: `Dezenas repetidas do último sorteio (${lastDrawText})`,
-        badge: 'Padrão: 0 a 1',
+        badge: `Padrão (${k} dez): ${rec.repeats.min} a ${rec.repeats.max}`,
         enabled: f.repeats.enabled,
         minVal: f.repeats.min,
         maxVal: f.repeats.max,
-        absMin: 0,
-        absMax: 6
+        absMin: bounds.repeatsMin,
+        absMax: bounds.repeatsMax
       }),
-      buildConsecutiveFilterCard(f.consecutive),
+      buildConsecutiveFilterCard(f.consecutive, rec.consecutive, bounds.maxConsecutivePairs, k),
       buildRowColFilterCard({
         title: 'Linhas (6) e Colunas (10)',
         subtitle: 'Limita concentração excessiva em linhas ou colunas',
-        badge: 'Padrão: 0 a 2',
+        badge: `Padrão (${k} dez): 0–${rec.rowCol.maxRow} L / 0–${rec.rowCol.maxCol} C`,
         f: f.rowCol,
-        maxAxis: 6,
+        maxRowAxis: bounds.maxRow,
+        maxColAxis: bounds.maxCol,
         showIdealShortcut: false
       }),
       buildRangeFilterCard({
         key: 'moldura',
         title: 'Moldura e Miolo',
         subtitle: '28 dezenas na borda do volante 6x10 e 32 no miolo',
-        badge: 'Padrão: 2 a 3',
+        badge: `Padrão (${k} dez): ${rec.moldura.min} a ${rec.moldura.max}`,
         enabled: f.moldura.enabled,
         minVal: f.moldura.min,
         maxVal: f.moldura.max,
-        absMin: 0,
-        absMax: 15
+        absMin: bounds.molduraMin,
+        absMax: bounds.molduraMax
       })
     );
   }
@@ -666,15 +682,16 @@ export function renderFilterCards(state, onFilterChange) {
     });
   });
 
-  // Atalho "Ideal 2–4" da Lotofácil
+  // Atalho "Ideal 2–4" / "Ideal 2–5" da Lotofácil
   const idealBtn = container.querySelector('#btn-lf-rowcol-ideal');
   if (idealBtn) {
     idealBtn.addEventListener('click', () => {
+      const maxAxis = k >= 17 ? 5 : 4;
       f.rowCol.enabled = true;
       f.rowCol.minRow = 2;
-      f.rowCol.maxRow = 4;
+      f.rowCol.maxRow = maxAxis;
       f.rowCol.minCol = 2;
-      f.rowCol.maxCol = 4;
+      f.rowCol.maxCol = maxAxis;
       onFilterChange(true);
     });
   }
@@ -713,7 +730,16 @@ function buildRangeFilterCard({ key, title, subtitle, badge, enabled, minVal, ma
     </div>`;
 }
 
-function buildRowColFilterCard({ title, subtitle, badge, f, maxAxis, showIdealShortcut }) {
+function buildRowColFilterCard({
+  title,
+  subtitle,
+  badge,
+  f,
+  maxRowAxis,
+  maxColAxis,
+  showIdealShortcut,
+  idealBtnLabel = 'Aplicar Ideal 2–4'
+}) {
   return `
     <div class="glass-card filter-card p-4 space-y-3 ${f.enabled ? '' : 'disabled'}">
       <div class="flex items-start justify-between gap-2">
@@ -729,25 +755,25 @@ function buildRowColFilterCard({ title, subtitle, badge, f, maxAxis, showIdealSh
       <div class="grid grid-cols-2 gap-2.5 text-xs pt-1">
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mín / Linha</label>
-          <input type="number" data-filter-field="rowCol.minRow" min="0" max="${maxAxis}" value="${f.minRow}" class="w-full px-2.5 py-1.5 font-bold" />
+          <input type="number" data-filter-field="rowCol.minRow" min="0" max="${maxRowAxis}" value="${f.minRow}" class="w-full px-2.5 py-1.5 font-bold" />
         </div>
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Máx / Linha</label>
-          <input type="number" data-filter-field="rowCol.maxRow" min="1" max="${maxAxis}" value="${f.maxRow}" class="w-full px-2.5 py-1.5 font-bold" />
+          <input type="number" data-filter-field="rowCol.maxRow" min="1" max="${maxRowAxis}" value="${f.maxRow}" class="w-full px-2.5 py-1.5 font-bold" />
         </div>
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mín / Coluna</label>
-          <input type="number" data-filter-field="rowCol.minCol" min="0" max="${maxAxis}" value="${f.minCol}" class="w-full px-2.5 py-1.5 font-bold" />
+          <input type="number" data-filter-field="rowCol.minCol" min="0" max="${maxColAxis}" value="${f.minCol}" class="w-full px-2.5 py-1.5 font-bold" />
         </div>
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Máx / Coluna</label>
-          <input type="number" data-filter-field="rowCol.maxCol" min="1" max="${maxAxis}" value="${f.maxCol}" class="w-full px-2.5 py-1.5 font-bold" />
+          <input type="number" data-filter-field="rowCol.maxCol" min="1" max="${maxColAxis}" value="${f.maxCol}" class="w-full px-2.5 py-1.5 font-bold" />
         </div>
       </div>
       <div class="flex items-center justify-between gap-2">
         ${
           showIdealShortcut
-            ? '<button type="button" id="btn-lf-rowcol-ideal" class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-purple-300 font-semibold border border-purple-500/30">Aplicar Ideal 2–4</button>'
+            ? `<button type="button" id="btn-lf-rowcol-ideal" class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-purple-300 font-semibold border border-purple-500/30">${idealBtnLabel}</button>`
             : '<span></span>'
         }
         <span class="text-[10px] font-semibold accent-text">${badge}</span>
@@ -755,7 +781,7 @@ function buildRowColFilterCard({ title, subtitle, badge, f, maxAxis, showIdealSh
     </div>`;
 }
 
-function buildQuadrantsFilterCard(q) {
+function buildQuadrantsFilterCard(q, rec, maxAllowed, k) {
   return `
     <div class="glass-card filter-card p-4 space-y-3 ${q.enabled ? '' : 'disabled'}">
       <div class="flex items-start justify-between gap-2">
@@ -779,22 +805,22 @@ function buildQuadrantsFilterCard(q) {
         </div>
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Máx/Quad</label>
-          <input type="number" data-filter-field="quadrants.maxPerQuadrant" min="1" max="6" value="${q.maxPerQuadrant}" class="w-full px-2 py-1.5 font-bold" />
+          <input type="number" data-filter-field="quadrants.maxPerQuadrant" min="1" max="${maxAllowed}" value="${q.maxPerQuadrant}" class="w-full px-2 py-1.5 font-bold" />
         </div>
       </div>
       <div class="flex justify-end">
-        <span class="text-[10px] font-semibold accent-text">Padrão: 3–4 quad, máx 3/quad</span>
+        <span class="text-[10px] font-semibold accent-text">Padrão (${k} dez): ${rec.minOccupied}–${rec.maxOccupied} quad, máx ${rec.maxPerQuadrant}/quad</span>
       </div>
     </div>`;
 }
 
-function buildConsecutiveFilterCard(c) {
+function buildConsecutiveFilterCard(c, rec, maxPairsLimit, k) {
   return `
     <div class="glass-card filter-card p-4 space-y-3 ${c.enabled ? '' : 'disabled'}">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h4 class="text-sm font-bold text-white">Sequências Consecutivas</h4>
-          <p class="text-[11px] text-slate-400 mt-0.5">Limita pares seguidos e bloqueia trincas/quadras</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Limita pares seguidos e controla trincas/quadras</p>
         </div>
         <label class="toggle-switch shrink-0">
           <input type="checkbox" data-filter-toggle="consecutive" ${c.enabled ? 'checked' : ''} />
@@ -805,14 +831,17 @@ function buildConsecutiveFilterCard(c) {
         <div>
           <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Máximo de pares consecutivos</label>
           <div class="flex items-center gap-3">
-            <input type="range" data-filter-field="consecutive.maxPairs" min="0" max="5" value="${c.maxPairs}" class="flex-1" />
-            <input type="number" data-filter-field="consecutive.maxPairs" min="0" max="5" value="${c.maxPairs}" class="w-16 px-2 py-1 text-xs font-bold text-center" />
+            <input type="range" data-filter-field="consecutive.maxPairs" min="0" max="${maxPairsLimit}" value="${c.maxPairs}" class="flex-1" />
+            <input type="number" data-filter-field="consecutive.maxPairs" min="0" max="${maxPairsLimit}" value="${c.maxPairs}" class="w-16 px-2 py-1 text-xs font-bold text-center" />
           </div>
         </div>
         <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
           <input type="checkbox" data-filter-field="consecutive.blockTriples" ${c.blockTriples ? 'checked' : ''} class="rounded accent-emerald-500" />
           Bloquear trincas (3+) e quadras seguidas
         </label>
+        <div class="flex justify-end">
+          <span class="text-[10px] font-semibold accent-text">Padrão (${k} dez): máx ${rec.maxPairs} par${rec.maxPairs === 1 ? '' : 'es'}${rec.blockTriples ? ' • sem trincas' : ''}</span>
+        </div>
       </div>
     </div>`;
 }

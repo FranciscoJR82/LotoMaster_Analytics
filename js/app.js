@@ -6,6 +6,7 @@ import { GAMES, cloneDefaultFilters, formatCurrency } from './config.js';
 import { Storage } from './storage.js';
 import { loadLotteryHistory, parseUploadedHistoryFile } from './api.js';
 import { computeStatistics } from './stats.js';
+import { getScaledHistoricalFilters } from './filters.js';
 import {
   combinationsBigInt,
   singleTicketCost,
@@ -66,7 +67,8 @@ let deferredPwaPrompt = null;
 
 function initGameDefaults(gameId) {
   const game = GAMES[gameId];
-  state.genBetSize = game.drawSize;
+  const savedK = Storage.getBetSize(gameId, game.drawSize);
+  state.genBetSize = Math.max(game.minBet, Math.min(game.maxBet, savedK));
   state.generatedResult = null;
   state.closure.selected = new Set();
   state.closure.fixed = new Set();
@@ -410,9 +412,12 @@ function bindEvents() {
 
   // MÓDULO 2: Gerador & Filtros
   document.getElementById('btn-apply-historical').addEventListener('click', () => {
-    state.filters[state.gameId] = cloneDefaultFilters(state.gameId);
+    state.filters[state.gameId] = getScaledHistoricalFilters(state.gameId, state.genBetSize);
     handleFilterChange(true);
-    showToast(`Padrão Histórico de ${GAMES[state.gameId].name} aplicado!`, 'success');
+    showToast(
+      `Padrão Histórico calibrado para ${GAMES[state.gameId].name} (${state.genBetSize} dezenas) aplicado!`,
+      'success'
+    );
   });
 
   document.getElementById('btn-toggle-all-filters').addEventListener('click', () => {
@@ -426,8 +431,17 @@ function bindEvents() {
   });
 
   document.getElementById('gen-bet-size').addEventListener('change', (e) => {
-    state.genBetSize = parseInt(e.target.value, 10);
+    const k = parseInt(e.target.value, 10);
+    state.genBetSize = k;
+    Storage.saveBetSize(state.gameId, k);
+    // Escala automaticamente os intervalos preservando quais filtros estão ligados/desligados
+    state.filters[state.gameId] = getScaledHistoricalFilters(
+      state.gameId,
+      k,
+      state.filters[state.gameId]
+    );
     updateGeneratorCost(state);
+    handleFilterChange(true);
   });
 
   document.getElementById('gen-quantity').addEventListener('input', () => {
@@ -451,13 +465,19 @@ function bindEvents() {
       renderGeneratedTickets(state);
 
       if (res.tickets.length === 0) {
+        const blockerHint = res.topBlocker
+          ? ` Filtro mais restritivo: "${res.topBlocker.label}" (${res.topBlocker.pct}% das rejeições).`
+          : '';
         showToast(
-          'Nenhum jogo passou em todos os filtros simultaneamente. Relaxe algum intervalo ou desative um filtro.',
+          `Nenhum jogo passou em ${res.attempts.toLocaleString('pt-BR')} tentativas.${blockerHint} Ajuste esse intervalo para continuar.`,
           'warning'
         );
       } else if (res.tickets.length < qty) {
+        const blockerHint = res.topBlocker
+          ? ` Principal bloqueio: "${res.topBlocker.label}" (${res.topBlocker.pct}%).`
+          : '';
         showToast(
-          `Gerados ${res.tickets.length} de ${qty} jogos (filtros bastante restritivos).`,
+          `Gerados ${res.tickets.length} de ${qty} jogos.${blockerHint}`,
           'warning'
         );
       } else {

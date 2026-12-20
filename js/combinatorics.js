@@ -4,7 +4,7 @@
  */
 
 import { GAMES } from './config.js';
-import { evaluateTicketFilters } from './filters.js';
+import { evaluateTicketFilters, getFailingFilterKeys, FILTER_LABELS } from './filters.js';
 
 /**
  * Coeficiente binomial exato C(n, k) com BigInt
@@ -148,6 +148,11 @@ export function generateFilteredGames({
   const maxAttempts = Math.min(250000, Math.max(30000, count * 1800));
   let attempts = 0;
 
+  // Amostragem imparcial de rejeições para diagnosticar qual filtro mais bloqueou combinações
+  const rejectionCounts = {};
+  let sampledRejections = 0;
+  const DIAG_SAMPLE_LIMIT = 1200;
+
   while (tickets.length < count && attempts < maxAttempts) {
     attempts++;
     const picked = sampleWithoutReplacement(pool, needed);
@@ -164,6 +169,32 @@ export function generateFilteredGames({
         dezenas: ticket,
         metrics: res.metrics
       });
+    } else if (sampledRejections < DIAG_SAMPLE_LIMIT) {
+      sampledRejections++;
+      const failedKeys = getFailingFilterKeys(ticket, gameId, filters, lastSet);
+      for (const fk of failedKeys) {
+        rejectionCounts[fk] = (rejectionCounts[fk] || 0) + 1;
+      }
+    }
+  }
+
+  let topBlocker = null;
+  if (tickets.length < count && sampledRejections > 0) {
+    let bestKey = null;
+    let bestCount = 0;
+    for (const [k, v] of Object.entries(rejectionCounts)) {
+      if (v > bestCount) {
+        bestCount = v;
+        bestKey = k;
+      }
+    }
+    if (bestKey) {
+      topBlocker = {
+        key: bestKey,
+        label: FILTER_LABELS[bestKey] || bestKey,
+        count: bestCount,
+        pct: Math.round((bestCount / sampledRejections) * 100)
+      };
     }
   }
 
@@ -171,6 +202,7 @@ export function generateFilteredGames({
     tickets,
     attempts,
     requested: count,
+    topBlocker,
     elapsedMs: Math.round(performance.now() - start)
   };
 }
