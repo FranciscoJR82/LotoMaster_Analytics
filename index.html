@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-game="lotofacil">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="LotoMaster Analytics — Análise estatística, filtros combinatórios e fechamentos matemáticos (Greedy Set Cover) para Lotofácil e Mega-Sena." />
+  <title>LotoMaster Analytics — Inteligência Combinatória</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <!-- Inter Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS (CDN — 100% static GitHub Pages compatible) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <!-- Design System -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="dark text-slate-100 selection:bg-purple-500/30 selection:text-white">
+  <div class="ambient-bg"></div>
+  <div class="ambient-grid"></div>
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- SIDEBAR (Desktop) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 glass-panel border-r border-slate-800/80 z-30">
+      <div class="p-6 flex items-center gap-3 border-b border-slate-800/70">
+        <img src="./icons/icon.svg" alt="LotoMaster" class="w-10 h-10 rounded-xl shadow-lg" />
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">
+            LotoMaster <span class="accent-text">Analytics</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium">Engenharia Combinatória</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Sidebar) -->
+      <div class="px-5 pt-5">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Modalidade Ativa</p>
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800">
+          <button data-switch-game="lotofacil" class="mode-btn active-lf py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-purple-300"></span>
+            Lotofácil
+          </button>
+          <button data-switch-game="megasena" class="mode-btn text-slate-400 hover:text-white py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Mega-Sena
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 px-4 py-6 space-y-1.5" aria-label="Navegação Principal">
+        <button data-nav="dashboard" class="nav-item active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-left">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>
+          <span>Painel Estatístico</span>
+        </button>
+        <button data-nav="generator" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-left">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+          <span>Gerador & Filtros</span>
+        </button>
+        <button data-nav="closures" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-left">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"/></svg>
+          <span>Fechamentos & Matrizes</span>
+        </button>
+        <button data-nav="checker" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-left">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          <span class="flex-1">Meus Jogos & Conferidor</span>
+          <span id="sidebar-batches-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">0</span>
+        </button>
+      </nav>
+
+      <!-- Data Source & PWA Controls (Sidebar Footer) -->
+      <div class="p-4 border-t border-slate-800/70 space-y-2.5">
+        <div class="p-3 rounded-xl bg-slate-900/75 border border-slate-800/90 text-xs">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-slate-400 font-medium">Fonte de Dados</span>
+            <span id="data-source-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          </div>
+          <p id="data-source-label" class="font-semibold text-slate-200 truncate">Carregando...</p>
+          <p id="data-count-label" class="text-[11px] text-slate-400 mt-0.5">— concursos</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-sync-api-sidebar" class="btn-secondary py-2 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5" title="Atualizar via API pública">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182"/></svg>
+            Sincronizar
+          </button>
+          <button id="btn-upload-sidebar" class="btn-secondary py-2 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5" title="Importar CSV ou JSON">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+            CSV / JSON
+          </button>
+        </div>
+
+        <button id="btn-install-pwa" class="hidden w-full btn-primary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15M9 12l3 3m0 0 3-3m-3 3V2.25"/></svg>
+          Instalar App (PWA)
+        </button>
+      </div>
+    </aside>
+
+    <!-- MOBILE HEADER & TABS -->
+    <header class="lg:hidden sticky top-0 z-30 glass-panel border-b border-slate-800/80">
+      <div class="px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div class="flex items-center gap-2.5 min-w-[196px] flex-1 overflow-hidden">
+          <img src="./icons/icon.svg" alt="LotoMaster" class="w-8 h-8 rounded-lg shrink-0" />
+          <div class="min-w-0">
+            <h1 class="text-sm font-extrabold text-white leading-tight whitespace-nowrap truncate">
+              LotoMaster <span class="accent-text">Analytics</span>
+            </h1>
+            <p id="mobile-source-label" class="text-[10px] text-slate-400 truncate">Carregando...</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-1.5 shrink-0 ml-auto">
+          <div class="flex p-0.5 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0">
+            <button data-switch-game="lotofacil" class="mode-btn active-lf px-2.5 py-1.5 rounded-md text-[11px] font-bold">LF</button>
+            <button data-switch-game="megasena" class="mode-btn text-slate-400 px-2.5 py-1.5 rounded-md text-[11px] font-bold">MS</button>
+          </div>
+          <button id="btn-upload-mobile" class="btn-secondary p-2 rounded-lg shrink-0" title="Importar CSV/JSON">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+          </button>
+          <button id="btn-sync-mobile" class="btn-secondary p-2 rounded-lg shrink-0" title="Sincronizar API">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Horizontal Nav Tabs (Smooth Scrollable) -->
+      <nav aria-label="Navegação Mobile" class="mobile-nav-scroll flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-t border-slate-800/70 bg-slate-950/75">
+        <button data-nav="dashboard" class="nav-item mobile-nav-tab active shrink-0 sm:flex-1 whitespace-nowrap py-2 px-3.5 rounded-lg text-xs font-semibold text-center">Estatísticas</button>
+        <button data-nav="generator" class="nav-item mobile-nav-tab shrink-0 sm:flex-1 whitespace-nowrap py-2 px-3.5 rounded-lg text-xs font-semibold text-center">Gerador</button>
+        <button data-nav="closures" class="nav-item mobile-nav-tab shrink-0 sm:flex-1 whitespace-nowrap py-2 px-3.5 rounded-lg text-xs font-semibold text-center">Fechamentos</button>
+        <button data-nav="checker" class="nav-item mobile-nav-tab shrink-0 sm:flex-1 whitespace-nowrap py-2 px-3.5 rounded-lg text-xs font-semibold text-center">Conferidor</button>
+      </nav>
+    </header>
+
+    <!-- Hidden File Input for CSV / JSON History Upload -->
+    <input type="file" id="history-file-input" accept=".csv,.json,.txt,.tsv" class="hidden" />
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 lg:ml-72 flex flex-col min-h-screen">
+      <div class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- ========================================================== -->
+        <!-- MÓDULO 1: PAINEL ESTATÍSTICO                               -->
+        <!-- ========================================================== -->
+        <section id="view-dashboard" class="tab-panel space-y-6">
+          <!-- Top Banner: Latest Draw -->
+          <div class="glass-card p-5 sm:p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="dash-game-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold accent-soft-bg accent-text border">Lotofácil</span>
+                  <span id="dash-latest-meta" class="text-xs text-slate-400 font-medium">Concurso — • —</span>
+                </div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-1.5">Painel Estatístico & Tendências</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Último resultado salvo no LocalStorage e utilizado como referência para o filtro de repetidas.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-dash-sync" class="btn-secondary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182"/></svg>
+                  Buscar API
+                </button>
+                <button id="btn-dash-upload" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+                  Importar CSV / JSON
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-slate-800/70">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Dezenas do Último Concurso</p>
+              <div id="dash-latest-balls" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <!-- KPI Summary Strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="glass-card p-4">
+              <p class="text-xs text-slate-400 font-medium">Amostra Analisada</p>
+              <p id="kpi-draws-count" class="text-2xl font-extrabold text-white mt-1">—</p>
+              <p class="text-[11px] text-slate-400 mt-1">concursos carregados</p>
+            </div>
+            <div class="glass-card p-4">
+              <p class="text-xs text-slate-400 font-medium">Soma Média</p>
+              <p id="kpi-avg-sum" class="text-2xl font-extrabold accent-text mt-1">—</p>
+              <p id="kpi-ideal-sum" class="text-[11px] text-slate-400 mt-1">faixa ideal: —</p>
+            </div>
+            <div class="glass-card p-4">
+              <p class="text-xs text-slate-400 font-medium">Média de Pares</p>
+              <p id="kpi-avg-even" class="text-2xl font-extrabold text-white mt-1">—</p>
+              <p id="kpi-avg-moldura" class="text-[11px] text-slate-400 mt-1">moldura média: —</p>
+            </div>
+            <div class="glass-card p-4">
+              <p class="text-xs text-slate-400 font-medium">Repetidas do Anterior</p>
+              <p id="kpi-avg-repeats" class="text-2xl font-extrabold accent-text mt-1">—</p>
+              <p class="text-[11px] text-slate-400 mt-1">média histórica na janela</p>
+            </div>
+          </div>
+
+          <!-- Hot & Cold Numbers -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="glass-card p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_10px_#f97316]"></span>
+                    Dezenas Mais Quentes
+                  </h3>
+                  <p class="text-xs text-slate-400">Maior frequência na base carregada</p>
+                </div>
+              </div>
+              <div id="dash-hot-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+
+            <div class="glass-card p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_10px_#0ea5e9]"></span>
+                    Dezenas Mais Atrasadas
+                  </h3>
+                  <p class="text-xs text-slate-400">Mais concursos consecutivos sem sorteio</p>
+                </div>
+              </div>
+              <div id="dash-cold-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Interactive Charts -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="glass-card p-5">
+              <div class="mb-3">
+                <h3 class="text-sm font-bold text-white">Distribuição Pares vs. Ímpares</h3>
+                <p class="text-xs text-slate-400">Frequência de combinações de paridade nos concursos</p>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-parity"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-card p-5">
+              <div class="mb-3">
+                <h3 class="text-sm font-bold text-white">Curva de Soma das Dezenas</h3>
+                <p class="text-xs text-slate-400">Evolução recente da soma aritmética com faixa histórica ideal</p>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-sum"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Heatmap Grid -->
+          <div class="glass-card p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-white">Mapa Térmico do Volante</h3>
+                <p class="text-xs text-slate-400">Visualize frequência (%) e atraso atual de todas as dezenas</p>
+              </div>
+              <div class="inline-flex p-1 rounded-lg bg-slate-900/80 border border-slate-800 text-xs">
+                <button id="heatmap-mode-freq" class="px-3 py-1 rounded-md font-semibold accent-bg text-white">Frequência</button>
+                <button id="heatmap-mode-delay" class="px-3 py-1 rounded-md font-semibold text-slate-400 hover:text-white">Atraso</button>
+              </div>
+            </div>
+            <div id="dash-heatmap-grid"></div>
+          </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- MÓDULO 2: GERADOR & FILTROS ESTATÍSTICOS                   -->
+        <!-- ========================================================== -->
+        <section id="view-generator" class="tab-panel hidden space-y-6">
+          <div class="glass-card p-5 sm:p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Gerador Inteligente & Filtros Estatísticos</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Ative filtros combinatórios com precisão matemática e gere palpites calibrados pelo padrão histórico.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-apply-historical" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"/></svg>
+                  Aplicar Padrão Histórico
+                </button>
+                <button id="btn-toggle-all-filters" class="btn-secondary px-3.5 py-2 rounded-xl text-xs font-semibold">
+                  Alternar Todos
+                </button>
+              </div>
+            </div>
+
+            <!-- Generator Controls Bar -->
+            <div class="mt-5 pt-5 border-t border-slate-800/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div>
+                <label for="gen-bet-size" class="block text-xs font-semibold text-slate-300 mb-1.5">Dezenas por Aposta</label>
+                <select id="gen-bet-size" class="w-full px-3 py-2.5 text-sm font-semibold"></select>
+              </div>
+              <div>
+                <label for="gen-quantity" class="block text-xs font-semibold text-slate-300 mb-1.5">Quantidade de Jogos</label>
+                <input type="number" id="gen-quantity" min="1" max="100" value="10" class="w-full px-3 py-2.5 text-sm font-semibold" />
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-900/75 border border-slate-800">
+                <p class="text-[11px] text-slate-400">Estimativa de Custo</p>
+                <p id="gen-cost-estimate" class="text-base font-extrabold accent-text mt-0.5">R$ 30,00</p>
+              </div>
+              <button id="btn-generate-games" class="btn-primary py-3 px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>
+                Gerar Palpites
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Cards Grid (Dynamic per Game) -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                Regras & Filtros Ativos
+                <span id="gen-active-filter-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold accent-soft-bg accent-text border">7 ativos</span>
+              </h3>
+              <p id="gen-bet-size-note" class="text-xs text-amber-400 hidden">
+                Nota: Padrões históricos são calibrados para aposta padrão; ajuste faixas para apostas múltiplas.
+              </p>
+            </div>
+            <div id="filters-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          </div>
+
+          <!-- Generated Output Card -->
+          <div id="gen-results-card" class="glass-card p-5 hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-800/70">
+              <div>
+                <h3 class="text-base font-bold text-white">Palpites Gerados</h3>
+                <p id="gen-results-meta" class="text-xs text-slate-400 mt-0.5">—</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-gen-save" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-bold">Salvar em Meus Jogos</button>
+                <button id="btn-gen-txt" class="btn-secondary px-3 py-2 rounded-lg text-xs font-semibold">Exportar TXT</button>
+                <button id="btn-gen-csv" class="btn-secondary px-3 py-2 rounded-lg text-xs font-semibold">Exportar CSV/Excel</button>
+              </div>
+            </div>
+            <div id="gen-results-list" class="mt-4 space-y-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- MÓDULO 3: FECHAMENTOS COMBINATÓRIOS & MATRIZES             -->
+        <!-- ========================================================== -->
+        <section id="view-closures" class="tab-panel hidden space-y-6">
+          <div class="glass-card p-5 sm:p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Fechamentos Combinatórios & Matrizes Reduzidas</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Selecione suas dezenas no volante, fixe números estratégicos e gere desdobramentos completos ou matrizes otimizadas por Greedy Set Cover.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                  Selecionadas: <strong id="closure-count-n" class="accent-text">0</strong>
+                </span>
+                <span class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-amber-500/30 text-amber-300">
+                  Fixas: <strong id="closure-count-f">0</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <!-- Left: Visual Volante -->
+            <div class="xl:col-span-7 glass-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                  <button id="volante-tool-select" class="px-3 py-1.5 rounded-lg font-bold accent-bg text-white">Selecionar Dezenas</button>
+                  <button id="volante-tool-fix" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-amber-300">Marcar Fixas (F)</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                  <button id="btn-volante-hot" class="btn-secondary px-2.5 py-1.5 rounded-lg font-semibold">Quentes</button>
+                  <button id="btn-volante-random" class="btn-secondary px-2.5 py-1.5 rounded-lg font-semibold">Sugerir</button>
+                  <button id="btn-volante-clear" class="btn-secondary px-2.5 py-1.5 rounded-lg font-semibold text-rose-300 hover:text-rose-200">Limpar</button>
+                </div>
+              </div>
+
+              <div id="closure-volante-grid"></div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-800/70">
+                <span>Dica: clique com o botão direito (ou use Shift+Clique) para alternar uma dezena como <strong class="text-amber-400">Fixa</strong>.</span>
+                <span id="closure-quad-hint" class="hidden text-emerald-400/90">Cruz central destaca os 4 Quadrantes (15 dezenas cada)</span>
+              </div>
+            </div>
+
+            <!-- Right: Closure Engine Configuration -->
+            <div class="xl:col-span-5 glass-card p-5 space-y-4">
+              <h3 class="text-sm font-bold text-white uppercase tracking-wider">Parâmetros do Motor</h3>
+
+              <!-- Mode Tabs -->
+              <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-900/90 border border-slate-800">
+                <button id="closure-mode-reduzido" class="py-2 px-3 rounded-lg text-xs font-bold accent-bg text-white transition">
+                  Fechamento Reduzido
+                </button>
+                <button id="closure-mode-completo" class="py-2 px-3 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+                  Desdobramento Completo
+                </button>
+              </div>
+
+              <!-- Bet size -->
+              <div>
+                <label for="closure-bet-size" class="block text-xs font-semibold text-slate-300 mb-1.5">Dezenas por Bilhete (k)</label>
+                <select id="closure-bet-size" class="w-full px-3 py-2.5 text-sm font-semibold"></select>
+              </div>
+
+              <!-- Guarantee (Reduced Mode Only) -->
+              <div id="closure-guarantee-group">
+                <label for="closure-guarantee" class="block text-xs font-semibold text-slate-300 mb-1.5">Garantia Matemática Desejada</label>
+                <select id="closure-guarantee" class="w-full px-3 py-2.5 text-sm font-semibold"></select>
+                <p id="closure-guarantee-explainer" class="text-[11px] text-slate-400 mt-1.5"></p>
+              </div>
+
+              <!-- Apply Statistical Filters Toggle -->
+              <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-bold text-white">Aplicar filtros estatísticos na matriz</p>
+                  <p id="closure-filters-summary" class="text-[11px] text-slate-400 mt-0.5">Descarta combinações fora dos filtros ativos</p>
+                </div>
+                <label class="toggle-switch shrink-0">
+                  <input type="checkbox" id="closure-apply-filters" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <!-- Live Math Preview -->
+              <div class="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2 text-xs">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Combinações Totais C(N-F, k-F):</span>
+                  <strong id="closure-raw-combos" class="text-white font-mono">0</strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Custo Desdobramento Completo:</span>
+                  <strong id="closure-raw-cost" class="text-slate-200">R$ 0,00</strong>
+                </div>
+              </div>
+
+              <!-- Safety Warning (> 500 games in Full Unfolding) -->
+              <div id="closure-safety-warning" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1.5">
+                <p class="font-bold flex items-center gap-1.5 text-amber-300">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+                  Aviso de Segurança (> 500 jogos)
+                </p>
+                <p id="closure-safety-text">O desdobramento completo ultrapassa 500 bilhetes. Você receberá uma confirmação antes de processar.</p>
+              </div>
+
+              <!-- Action & Progress -->
+              <div class="space-y-2.5">
+                <button id="btn-run-closure" class="w-full btn-primary py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                  Gerar Fechamento
+                </button>
+
+                <div id="closure-progress-box" class="hidden p-3.5 rounded-xl bg-slate-900/85 border border-slate-700/80 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span id="closure-progress-msg" class="text-slate-200 font-medium truncate pr-2">Processando em Web Worker...</span>
+                    <button id="btn-cancel-closure" class="text-rose-400 hover:text-rose-300 font-bold shrink-0">Cancelar</button>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div id="closure-progress-bar" class="h-full progress-fill rounded-full" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Closure Results Card -->
+          <div id="closure-results-card" class="glass-card p-5 hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-800/70">
+              <div>
+                <h3 class="text-base font-bold text-white">Matriz Gerada</h3>
+                <p id="closure-results-subtitle" class="text-xs text-slate-400 mt-0.5">—</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-closure-save" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-bold">Salvar Lote</button>
+                <button id="btn-closure-txt" class="btn-secondary px-3 py-2 rounded-lg text-xs font-semibold">Exportar TXT</button>
+                <button id="btn-closure-csv" class="btn-secondary px-3 py-2 rounded-lg text-xs font-semibold">Exportar CSV/Excel</button>
+              </div>
+            </div>
+
+            <!-- Closure KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <p class="text-[11px] text-slate-400">Jogos na Matriz</p>
+                <p id="res-closure-count" class="text-xl font-extrabold text-white mt-0.5">0</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <p class="text-[11px] text-slate-400">Cobertura Verificada</p>
+                <p id="res-closure-coverage" class="text-xl font-extrabold text-emerald-400 mt-0.5">—</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <p class="text-[11px] text-slate-400">Economia vs Completo</p>
+                <p id="res-closure-economy" class="text-xl font-extrabold accent-text mt-0.5">—</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <p class="text-[11px] text-slate-400">Custo Estimado</p>
+                <p id="res-closure-cost" class="text-xl font-extrabold text-white mt-0.5">R$ 0,00</p>
+              </div>
+            </div>
+
+            <div id="closure-results-list" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- MÓDULO 4: MEUS JOGOS & CONFERIDOR AUTOMÁTICO               -->
+        <!-- ========================================================== -->
+        <section id="view-checker" class="tab-panel hidden space-y-6">
+          <!-- Checker Top Input Card -->
+          <div class="glass-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Meus Jogos & Conferidor Automático</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Confira instantaneamente seus lotes salvos contra o último sorteio da API ou digite qualquer resultado manualmente.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-checker-pull-latest" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                  Puxar Último Concurso
+                </button>
+                <select id="checker-history-select" class="px-3 py-2 text-xs font-semibold max-w-[210px]"></select>
+              </div>
+            </div>
+
+            <!-- Manual Result Entry -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end pt-3 border-t border-slate-800/70">
+              <div class="lg:col-span-9">
+                <label for="checker-result-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Resultado para Conferência (digite as dezenas separadas por espaço, vírgula ou traço)
+                </label>
+                <input type="text" id="checker-result-input" placeholder="Ex.: 01 02 04 05 07 09 11 13 14 16 18 20 21 23 25" class="w-full px-3.5 py-2.5 text-sm font-mono" />
+              </div>
+              <div class="lg:col-span-3 flex gap-2">
+                <button id="btn-checker-apply" class="flex-1 btn-primary py-2.5 px-4 rounded-xl text-xs font-bold">Conferir Agora</button>
+                <button id="btn-checker-clear" class="btn-secondary py-2.5 px-3 rounded-xl text-xs font-semibold">Limpar</button>
+              </div>
+            </div>
+
+            <div id="checker-active-draw-display" class="flex flex-wrap items-center gap-2 pt-1"></div>
+          </div>
+
+          <!-- Saved Batches & Checked Tickets Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Left: Batches List -->
+            <div class="lg:col-span-4 glass-card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Lotes Salvos</h3>
+                <span id="batches-count-text" class="text-xs text-slate-400">0 lotes</span>
+              </div>
+              <div id="saved-batches-list" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Right: Active Batch Detail & Score Summary -->
+            <div class="lg:col-span-8 glass-card p-5 space-y-4">
+              <div id="checker-empty-state" class="py-12 text-center space-y-2">
+                <p class="text-sm font-semibold text-slate-300">Nenhum lote selecionado</p>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">
+                  Gere palpites no módulo <strong>Gerador & Filtros</strong> ou crie uma matriz em <strong>Fechamentos</strong> e salve para conferir e exportar aqui.
+                </p>
+              </div>
+
+              <div id="checker-batch-detail" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-800/70">
+                  <div>
+                    <h3 id="checker-batch-title" class="text-base font-bold text-white">—</h3>
+                    <p id="checker-batch-meta" class="text-xs text-slate-400 mt-0.5">—</p>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button id="btn-batch-txt" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold">Exportar TXT</button>
+                    <button id="btn-batch-csv" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold">Exportar CSV/Excel</button>
+                    <button id="btn-batch-delete" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-400 hover:text-rose-300">Excluir</button>
+                  </div>
+                </div>
+
+                <!-- Score Summary Cards -->
+                <div id="checker-summary-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+
+                <!-- Filter by Prize Tier -->
+                <div id="checker-tier-filters" class="flex flex-wrap items-center gap-1.5"></div>
+
+                <!-- Tickets with Hit Highlights -->
+                <div id="checker-tickets-list" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- LEGAL DISCLAIMER FOOTER -->
+      <footer class="mt-auto border-t border-slate-800/70 bg-slate-950/60 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+          <p class="text-center sm:text-left">
+            <strong class="text-slate-300">Aviso Legal:</strong> O <strong>LotoMaster Analytics</strong> é exclusivamente uma ferramenta matemática e estatística de simulação e análise combinatória. Não realizamos intermediação de apostas, não possuímos vínculo com a Caixa Econômica Federal e não oferecemos qualquer garantia de premiação. Jogue com responsabilidade.
+          </p>
+          <span class="shrink-0 text-slate-500 font-medium">PWA • 100% Client-Side</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO / SALVAMENTO -->
+  <div id="app-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-6 border border-slate-700/80 shadow-2xl space-y-4">
+      <h3 id="modal-title" class="text-lg font-bold text-white">Confirmar Ação</h3>
+      <p id="modal-body" class="text-sm text-slate-300 leading-relaxed"></p>
+      <div id="modal-input-wrap" class="hidden">
+        <label for="modal-input" class="block text-xs font-semibold text-slate-400 mb-1.5">Nome do Lote</label>
+        <input type="text" id="modal-input" class="w-full px-3.5 py-2.5 text-sm" placeholder="Ex.: Fechamento LF 18 dezenas" />
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="modal-cancel" class="btn-secondary px-4 py-2 rounded-xl text-xs font-semibold">Cancelar</button>
+        <button id="modal-confirm" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
